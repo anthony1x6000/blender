@@ -63,7 +63,8 @@ test('validation tools declare and return summary fields', () => {
   for (const name of ['blender_validate_scene', 'blender_validate_export']) {
     const tool = byName.get(name)
     assert.ok(tool, `${name} must be registered`)
-    assert.equal(tool.output?.schema?.properties?.summary?.required, true, `${name} schema must require summary`)
+    // defineTool compiles author-schema `required: true` into a root `required` array.
+    assert.ok(tool.output?.schema?.required?.includes('summary'), `${name} schema must require summary`)
   }
 })
 

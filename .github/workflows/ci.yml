@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '26'
       - run: npm install --ignore-scripts --no-package-lock
       - run: node --test test/plugin.test.js test/plugin-regressions.test.js test/temp-cleanup.test.js
       - run: node scripts/validate-package.js

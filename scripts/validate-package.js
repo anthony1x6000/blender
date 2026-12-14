@@ -18,7 +18,6 @@ const required = [
   'lib/helper-catalog.js',
   'requirements-analysis.txt',
   'README.md',
-  'README.zh-CN.md',
   'CHANGELOG.md',
   'docs/compatibility-v0.2.3.md',
   'skills/create-3d-model/SKILL.md',
@@ -34,10 +33,15 @@ const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 assert.equal(manifest.name, 'dsh-blender')
 assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
 assert.equal(manifest.type, 'module')
-assert.equal(manifest.repository.url, 'git+https://github.com/CheshireJCat/blender.git')
+assert.equal(manifest.repository.url, 'git+https://github.com/anthony1x6000/blender.git')
+assert.equal(manifest.homepage, 'https://github.com/anthony1x6000/blender#readme')
+assert.equal(manifest.bugs.url, 'https://github.com/anthony1x6000/blender/issues')
 assert.equal(manifest.bin['dsh-blender-setup'], 'scripts/setup-analysis.js')
 assert.equal(manifest.publishConfig.access, 'public')
-assert.equal(manifest.peerDependencies['@deepseek-ai/dsh-tools'], '^0.1.0-rc.6 || ^0.2.0-rc.2 || ^0.2.1-alpha.1')
+assert.equal(manifest.peerDependencies['@deepseek-ai/dsh-tools'], '^0.1.0-rc.6 || ^0.2.0-rc.2 || ^0.2.1-alpha.1 || ^0.2.2-rc.5 || ^0.3.0-rc.2')
+assert.equal(manifest.peerDependencies['@deepseek-ai/schemastery'], '^3.18.1 || ^3.19.0 || ^3.20.0')
+assert.equal(manifest.dsh.compatibility.dsh, '0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.2')
+assert.equal(manifest.dsh.compatibility.dshReleases['0.3.0-rc.2'], 'compatible')
 assert.equal(manifest.peerDependenciesMeta['@deepseek-ai/dsh-tools'].optional, true)
 assert.equal(manifest.peerDependenciesMeta['@deepseek-ai/schemastery'].optional, true)
 
