@@ -1,10 +1,10 @@
 # dsh-blender
 
-[简体中文](README.zh-CN.md)
-
 [![awesome · DSH plugin](https://awesome-dsh-plugin.com/badge.svg)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 
-An installable [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin that gives dsh a complete Blender-backed 3D production workflow. It registers one orchestrator plus 29 directly loadable domain skills, all 26 upstream analysis/validation helpers, and 13 workspace-scoped Blender tools.
+An installable [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin that gives dsh a complete Blender-backed 3D production workflow, based on the `create-3d-model-skill` template. It registers one orchestrator plus 29 directly loadable domain skills, all 26 upstream analysis/validation helpers, and 13 workspace-scoped Blender tools that actually execute modeling, rendering, validation, and export operations.
+
+This repository is the maintained fork at [anthony1x6000/blender](https://github.com/anthony1x6000/blender); install from here (see [Install](#install)) to get the fork's fixes.
 
 ## Example output
 
@@ -14,54 +14,135 @@ Camera-free preview generated during a real `dsh-blender` installation smoke tes
 
 ## Tools
 
-- `blender_status` checks Blender, analysis Python, skills, helpers, and the active workspace.
-- `blender_scene_info` and `blender_object_info` inspect scenes and object-level geometry, materials, UVs, constraints, shape keys, and animation.
-- `blender_import` converts supported portable assets into versioned `.blend` sources.
+- `blender_status` checks Blender, the analysis Python environment, the 30 skills, the helpers, and the active workspace.
+- `blender_scene_info` and `blender_object_info` are read-only inspections of scenes and object-level geometry, including world bounds, evaluated topology, materials, UVs, constraints, shape keys, and animation.
+- `blender_import` converts supported portable assets (GLB/glTF, FBX, OBJ, STL, USD, PLY, DAE) into versioned `.blend` sources.
 - `blender_python` runs a small reviewed `bpy`/`bmesh` chunk and saves a versioned `.blend`.
-- `blender_preview`, `blender_render`, and `blender_render_frames` create blockout, look-dev, and animation evidence for `read_image` QA.
+- `blender_preview`, `blender_render`, and `blender_render_frames` create blockout, look-dev, and animation evidence for `read_image` QA. Preview needs no existing camera: it renders isometric, front, back, left, right, top, or bottom views with temporary lighting and does not modify the source file.
 - `blender_export` exports GLB/glTF, FBX, OBJ, STL, USD, or PLY.
-- `blender_validate_scene` and `blender_validate_export` perform target-aware audits and clean-process re-import checks.
+- `blender_validate_scene` and `blender_validate_export` perform target-aware audits (general, web, 3d-print, animation) and clean-process re-import checks of exported artifacts.
 - `blender_helper_catalog` and `blender_helper_run` expose all 26 deterministic reference, wireframe, contour, multiview, UV, texture, look, repair, and animation-QA helpers.
-- The bundled 30-skill stack coordinates blockout, refinement, materials, lighting, cameras, animation, reconstruction, validation, and artifact handoff.
+- The bundled 30-skill stack coordinates blockout, refinement, materials, lighting, cameras, animation, reconstruction, validation, and artifact handoff. The `create-3d-model` orchestrator delegates to directly loadable domain skills such as `blender-modeling`, `reference-to-3d`, `wireframe-to-3d`, and `blender-animation`.
 
 No Blender add-on or control port is required: each operation launches a local Blender background process.
 
 ## Requirements
 
-- DeepSeek Harness `0.2.0-rc.2`, `0.2.1-alpha.1`, or `0.2.1-alpha.2`
-- Node.js 22.12+
-- Blender 4.3+ available as `blender` on `PATH`, or configured with an absolute path
+- DeepSeek Harness `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, or `0.3.0-rc.2` (latest)
+- Node.js `^24.22.3 || >=26.13.1` (the floor of the latest DSH release)
+- Blender 4.3+ available as `blender` on `PATH`, or configured with an absolute path in `cordis.patch.yml`. The current implementation is adapted to the Blender 5.x API.
 - Python 3.10+ for the optional reference-analysis helpers
 
 ## Compatibility verification
 
 The exact DSH compatibility matrix and disposable-Profile install/start/uninstall results are documented in [the v0.2.3 verification report](docs/compatibility-v0.2.3.md). The report distinguishes author verification from DSH STORE approval. Rollback and platforms other than macOS remain unverified.
 
-## Install from npm
+Version 0.2.5 additionally targets DSH `0.2.2-rc.5` (verified running in a live profile) and the latest published DSH release, `0.3.0-rc.2`: the plugin's tool/skill API surface is unchanged between those releases, CI runs the unit suite against `@deepseek-ai/dsh-tools` `0.3.0-rc.2`, and the disposable-Profile smoke helpers were updated to the current batch tool-execution API. A full disposable-Profile smoke run on `0.3.0-rc.2` is still pending, so its install/start/uninstall operations are recorded as `unknown` in `package.json` rather than claimed.
+
+## Install
+
+Install this fork from GitHub. `#main` is the fork's default branch:
 
 ```bash
-npx @deepseek-ai/dsh plugin --profile web add dsh-blender
+npx @deepseek-ai/dsh plugin --profile web add "github:anthony1x6000/blender#main"
 npx @deepseek-ai/dsh plugin --profile web exec dsh-blender-setup
 npx @deepseek-ai/dsh --profile web --dump-config
 npx @deepseek-ai/dsh web
 ```
 
+Replace `web` with the profile you actually use.
+
 The setup command creates a private `.venv` inside the installed package and installs OpenCV, NumPy, Pillow, and SciPy. Skip it only if you do not need reference, wireframe, multiview, texture, or animation-analysis helpers.
 
-To install a pinned GitHub release instead:
+`#main` installs the current tip of this fork's default branch. Re-running the `add` command does not move an existing install; use `npx @deepseek-ai/dsh plugin --profile web update dsh-blender` to re-resolve it to the latest fork tip.
+
+To install a pinned revision instead, replace `#main` with a tag or a full commit SHA from this fork:
 
 ```bash
-npx @deepseek-ai/dsh plugin --profile web add github:CheshireJCat/blender#v0.2.4
+npx @deepseek-ai/dsh plugin --profile web add "github:anthony1x6000/blender#v0.2.5"
 ```
 
+> The `dsh-blender` package on npm is published by the upstream project and does not include this fork's fixes. Installing with `add dsh-blender` fetches that upstream npm tarball; use the GitHub command above to install this fork.
+
 ## Develop from source
+
+Run at the root of this repository:
 
 ```bash
 pnpm install
 pnpm setup:analysis
 npx @deepseek-ai/dsh plugin --profile web add .
+npx @deepseek-ai/dsh --profile web --dump-config
 ```
 
-Open [http://127.0.0.1:3080](http://127.0.0.1:3080), create a session whose workspace is the modeling directory, and ask dsh to use `create-3d-model`.
+Then restart the Web UI:
 
-See [README.zh-CN.md](README.zh-CN.md) for configuration, security boundaries, headless use, and validation commands.
+```bash
+npx @deepseek-ai/dsh web
+```
+
+Open [http://127.0.0.1:3080](http://127.0.0.1:3080), create a session whose workspace is this repository or your modeling directory, and ask dsh to use `create-3d-model`:
+
+```text
+Use create-3d-model to create a low-poly desk lamp. First call blender_status, save the blockout and final versions separately and render-verify them, finally export GLB while keeping the versioned .blend source.
+```
+
+## One-off headless verification
+
+```bash
+npx @deepseek-ai/dsh plugin --profile headless add .
+npx @deepseek-ai/dsh --profile headless \
+  "Use create-3d-model to create a low-poly blue cube under artifacts, render a preview and export GLB."
+```
+
+## Configuration
+
+The bundle's default configuration lives in `cordis.patch.yml`:
+
+```yaml
+config:
+  blenderExecutable: blender
+  analysisPythonExecutable: ''
+  timeoutMs: 180000
+  helperTimeoutMs: 120000
+  maxOutputChars: 20000
+  restrictToWorkspace: true
+  enablePython: true
+  enableHelpers: true
+  enableMaintenanceHelpers: false
+  registerSkill: true
+  registerModuleSkills: true
+```
+
+- `restrictToWorkspace: true`: by default every input and output must stay inside the current dsh session workspace; existing symlink targets are resolved and checked too.
+- `enablePython: false`: disables `blender_python`, the most powerful and highest-risk tool, keeping inspection, rendering, and export tools.
+- `enableHelpers: false`: disables the helper catalog and runner tools; the basic Blender production tools are unaffected.
+- `enableMaintenanceHelpers: false`: by default the skill publishing/cleanup maintenance scripts stay disabled; modeling and QA helpers remain available.
+- `registerModuleSkills: false`: registers only the orchestrator skill, not the 29 domain skills.
+- `registerSkill: false`: registers tools only, without contributing any Blender skills to the DSH skill catalog.
+
+## Security boundaries
+
+`blender_python` runs with the same privileges as local Python inside Blender. Only run trusted modeling code through it; never use it to download resources, access credentials, install packages, start unrelated processes, or change Blender global preferences. By default the plugin:
+
+- disables automatic execution of scripts embedded in `.blend` files;
+- restricts model, render, and export paths to the session workspace;
+- refuses to overwrite existing files by default;
+- uses an independent Blender background process per call;
+- cleans up its internal temporary scripts and JSON files when done.
+
+## Development validation
+
+```bash
+pnpm install
+pnpm setup:analysis
+pnpm validate
+pnpm test
+pnpm test:blender
+```
+
+`test:blender` really launches Blender: it creates and imports `.blend` files, runs object inspection and scene audits, produces a camera preview and a formal render, exports GLB, and re-reads the export in a clean Blender process to verify it.
+
+## Source and license
+
+MIT License. Modeling-skill provenance, adaptation notes, and upstream licenses are preserved in `NOTICE`, `skills/create-3d-model/LICENSE`, `skills/create-3d-model/UPSTREAM_LICENSE`, and `skills/create-3d-model/references/upstream.md`.

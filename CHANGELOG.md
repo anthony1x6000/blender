@@ -2,8 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
-## Unreleased
+## 0.2.5 - 2026-12-14
 
+- Make this fork the canonical install source: document installing from `github:anthony1x6000/blender#main` (the fork's default branch), point `package.json` repository/homepage/bugs at the fork, and warn that the npm `dsh-blender` tarball is published by the upstream project and lacks fork fixes.
+- Translate the Chinese README to English: merge its unique configuration, security-boundary, headless-verification, and validation sections into `README.md` and remove `README.zh-CN.md`. Intentional Unicode workspace-path fixtures in the helper tests are unchanged.
+- Update for the latest DeepSeek Harness release (`0.3.0-rc.2`), keeping `0.2.2-rc.5` support: widen `@deepseek-ai/dsh-tools` and `@deepseek-ai/schemastery` peers, bump devDependencies to `0.3.0-rc.2` / `3.20.0`, raise the Node floor to the `0.3.0-rc.2` requirement (`^24.22.3 || >=26.13.1`), and run CI on Node 26. No `index.js` API changes were needed; `0.2.2-rc.5` install/start is verified in a live profile, while a full disposable-Profile smoke on `0.3.0-rc.2` remains pending (recorded as `unknown`).
+- Update the test harnesses for current DSH APIs: the regression test asserts the compiled root `required` array from `defineTool`, and the Profile smoke uses batch tool execution and `getAll()` when `schemas()` is absent.
 - `blender_helper_run` accepts `arguments` delivered as a JSON object string, which some providers send for untyped object parameters; malformed strings fail with a clear message.
 
 ## 0.2.4 - 2026-10-24

@@ -20,7 +20,9 @@ async function runtime(host, reportPath) {
   }])
   const { ctx } = await runProfile({ environment, profile, patchFiles: [], args: [] })
   try {
-    const tools = ctx.tools.schemas().map((tool) => tool.name).filter((name) => name.startsWith('blender_'))
+    // DSH 0.3 removed ctx.tools.schemas() in favor of getAll(); older hosts only have schemas().
+    const registered = typeof ctx.tools.getAll === 'function' ? ctx.tools.getAll() : ctx.tools.schemas()
+    const tools = registered.map((tool) => tool.name).filter((name) => name.startsWith('blender_'))
     assert.equal(tools.length, 13)
     const workspace = await mkdtemp(join(process.env.DSH_HOME, 'workspace-'))
     const skills = (await ctx.skills.list({ cwd: workspace })).filter((skill) => skill.provider === 'dsh-blender')
@@ -30,11 +32,18 @@ async function runtime(host, reportPath) {
     const handle = await ctx.agents.create({ sessionId: randomUUID(), meta: { cwd: workspace } })
     try {
       const executed = []
-      const run = async (name, args) => {
-        const result = await ctx.tools.execute({
-          callId: randomUUID(), name, arguments: args, agent: handle.agent,
+      // Current DSH hosts expose batch execution: calls carry raw JSON-string arguments,
+      // and the settled outcome is results[i].result ({ isError, value } or { isError, error }).
+      const executeOne = async (name, args) => {
+        const batch = await ctx.tools.execute({
+          calls: [{ type: 'tool-call', id: randomUUID(), name, arguments: JSON.stringify(args) }],
+          agent: handle.agent,
           signal: new AbortController().signal,
         })
+        return batch.results[0].result
+      }
+      const run = async (name, args) => {
+        const result = await executeOne(name, args)
         assert.equal(result.isError, false, JSON.stringify(result))
         executed.push(name)
         return result.value
@@ -83,11 +92,7 @@ dsh_result = {'created': 'DSH-Smoke-Cube'}
         helper: 'wireframe-analyzer', arguments: { image: 'square.pgm', out: 'wireframe.json' },
       })
       assert.ok(wireframe.report.metadata.num_contours >= 1)
-      const escaped = await ctx.tools.execute({
-        callId: randomUUID(), name: 'blender_python',
-        arguments: { save_path: '../escape.blend', script: 'pass' },
-        agent: handle.agent, signal: new AbortController().signal,
-      })
+      const escaped = await executeOne('blender_python', { save_path: '../escape.blend', script: 'pass' })
       assert.equal(escaped.isError, true)
       assert.match(escaped.error.message, /must stay inside/u)
       await writeFile(reportPath, JSON.stringify({
