@@ -90,3 +90,100 @@ test('blender_status and helper_catalog schemas accept analysis hint metadata', 
   assert.equal(byName.get('blender_status').output.schema.properties.analysis.additionalProperties, true)
   assert.equal(byName.get('blender_helper_catalog').output.schema.properties.analysis.additionalProperties, true)
 })
+
+function mockSetTimeout(t, { expireRange } = {}) {
+  const originalSetTimeout = globalThis.setTimeout
+  const originalClearTimeout = globalThis.clearTimeout
+  const recorded = []
+  const fakeHandles = new Set()
+
+  t.mock.method(globalThis, 'setTimeout', (fn, delay, ...args) => {
+    recorded.push(delay)
+    if (expireRange && delay >= expireRange[0] && delay <= expireRange[1]) {
+      const handle = {
+        cancelled: false,
+        unref() { return handle },
+        ref() { return handle },
+      }
+      fakeHandles.add(handle)
+      queueMicrotask(() => {
+        if (!handle.cancelled) fn(...args)
+      })
+      return handle
+    }
+    return originalSetTimeout(fn, delay, ...args)
+  })
+  t.mock.method(globalThis, 'clearTimeout', (handle) => {
+    if (fakeHandles.has(handle)) {
+      handle.cancelled = true
+      return
+    }
+    return originalClearTimeout(handle)
+  })
+
+  return recorded
+}
+
+const statusBaseConfig = {
+  blenderExecutable: process.execPath,
+  analysisPythonExecutable: process.execPath,
+  timeoutMs: 180000,
+  helperTimeoutMs: 120000,
+  maxOutputChars: 20000,
+  restrictToWorkspace: true,
+  enablePython: false,
+  enableHelpers: false,
+  enableMaintenanceHelpers: false,
+  registerSkill: false,
+  registerModuleSkills: false,
+}
+
+test('blender_status survives a 15 s cold start when timeoutMs allows longer', async (t) => {
+  const recorded = mockSetTimeout(t, { expireRange: [5000, 15000] })
+  const tool = internals.createTools(statusBaseConfig).find((item) => item.name === 'blender_status')
+  const exec = {
+    signal: new AbortController().signal,
+    agent: { session: { header: { cwd: process.cwd() } } },
+  }
+
+  const status = await tool.execute({}, exec)
+  assert.equal(status.available, true, status.version)
+  assert.ok(recorded.includes(60000), `expected a 60000 ms probe timeout, got: ${recorded.join(', ')}`)
+  assert.equal(recorded.some((delay) => delay >= 5000 && delay <= 15000), false, `unexpected <=15 s probe timeout: ${recorded.join(', ')}`)
+  assert.ok(status.version.length > 0)
+})
+
+test('blender_status respects a timeoutMs smaller than the probe cap', async (t) => {
+  const recorded = mockSetTimeout(t)
+  const tool = internals.createTools({ ...statusBaseConfig, timeoutMs: 5000 }).find((item) => item.name === 'blender_status')
+  const exec = {
+    signal: new AbortController().signal,
+    agent: { session: { header: { cwd: process.cwd() } } },
+  }
+
+  const status = await tool.execute({}, exec)
+  assert.equal(status.available, true, status.version)
+  assert.ok(recorded.includes(5000), `expected configured 5000 ms probe timeout, got: ${recorded.join(', ')}`)
+})
+
+test('probeAnalysisRuntime allows cold-start imports beyond 15 s and respects helperTimeoutMs', async (t) => {
+  const recordedDefault = mockSetTimeout(t, { expireRange: [5000, 15000] })
+  await internals.probeAnalysisRuntime(statusBaseConfig, new AbortController().signal)
+  assert.ok(recordedDefault.includes(60000), `expected 60000 ms analysis probe timeout, got: ${recordedDefault.join(', ')}`)
+  assert.equal(recordedDefault.some((delay) => delay >= 5000 && delay <= 15000), false, `unexpected <=15 s analysis probe timeout: ${recordedDefault.join(', ')}`)
+
+  t.mock.restoreAll()
+  const recordedSmall = mockSetTimeout(t)
+  await internals.probeAnalysisRuntime({ ...statusBaseConfig, helperTimeoutMs: 4500 }, new AbortController().signal)
+  assert.ok(recordedSmall.includes(4500), `expected configured 4500 ms analysis probe timeout, got: ${recordedSmall.join(', ')}`)
+})
+
+test('blender_status handles a missing exec.signal without throwing', async () => {
+  const missingTool = internals.createTools({
+    ...statusBaseConfig,
+    blenderExecutable: 'definitely-missing-dsh-blender-executable',
+  }).find((item) => item.name === 'blender_status')
+
+  const status = await missingTool.execute({}, {})
+  assert.equal(status.available, false)
+})

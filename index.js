@@ -36,6 +36,7 @@ const MODULE_ROOT = join(SKILL_ROOT, 'references', 'modules')
 const SUPPORTED_EXPORTS = new Set(['.glb', '.gltf', '.fbx', '.obj', '.stl', '.usd', '.usda', '.usdc', '.ply'])
 const SUPPORTED_IMPORTS = new Set([...SUPPORTED_EXPORTS, '.dae'])
 const SUPPORTED_RENDERS = new Set(['.png', '.jpg', '.jpeg'])
+const STATUS_PROBE_TIMEOUT_MS = 60000
 const MODULE_RUNTIME_PREAMBLE = `## DeepSeek Harness runtime mapping
 
 This bundled domain skill executes through the dsh-blender plugin. Use \`blender_scene_info\` and \`blender_object_info\` for inspection, \`blender_import\` for non-Blend inputs, \`blender_python\` for controlled scene changes, \`blender_preview\`/\`blender_render\`/\`blender_render_frames\` for visual evidence, and \`blender_validate_scene\` plus \`blender_validate_export\` for acceptance gates. Discover this module's deterministic scripts with \`blender_helper_catalog({ module: "<this skill name>" })\` and execute them with \`blender_helper_run\`; do not guess package paths. This mapping overrides legacy MCP, Bash, or fixed tool-name instructions below.`
@@ -229,11 +230,12 @@ async function probeAnalysisRuntime(config, signal) {
   try {
     const result = await runProcess(executable, [
       '-c',
-      'import json,cv2,numpy,PIL,scipy; print(json.dumps({"opencv":cv2.__version__,"numpy":numpy.__version__,"pillow":PIL.__version__,"scipy":scipy.__version__}))',
+      'import json,platform,cv2,numpy,PIL,scipy; print(json.dumps({"version":f"Python {platform.python_version()}","dependencies":{"opencv":cv2.__version__,"numpy":numpy.__version__,"pillow":PIL.__version__,"scipy":scipy.__version__}}))',
     ], {
       signal,
-      timeoutMs: Math.min(config.helperTimeoutMs, 15000),
+      timeoutMs: Math.min(config.helperTimeoutMs, STATUS_PROBE_TIMEOUT_MS),
       maxOutputChars: config.maxOutputChars,
+      label: 'Analysis Python',
     })
     if (result.code !== 0) {
       return {
@@ -245,17 +247,12 @@ async function probeAnalysisRuntime(config, signal) {
         hint: analysisSetupHint(executable),
       }
     }
-    const dependencies = JSON.parse(result.stdout.trim())
-    const versionResult = await runProcess(executable, ['--version'], {
-      signal,
-      timeoutMs: Math.min(config.helperTimeoutMs, 15000),
-      maxOutputChars: config.maxOutputChars,
-    })
+    const probe = JSON.parse(result.stdout.trim())
     return {
       available: true,
       executable,
-      version: (versionResult.stdout || versionResult.stderr).trim(),
-      dependencies,
+      version: probe.version,
+      dependencies: probe.dependencies,
       error: '',
       hint: '',
     }
@@ -455,7 +452,7 @@ function normalizeLosslessJson(value) {
   return value
 }
 
-function runProcess(command, args, { signal, timeoutMs, maxOutputChars, env }) {
+function runProcess(command, args, { signal, timeoutMs, maxOutputChars, env, label = 'Blender' }) {
   if (signal?.aborted) return Promise.reject(signal.reason ?? new Error('Blender call aborted'))
   return new Promise((resolvePromise, rejectPromise) => {
     const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env })
@@ -514,7 +511,7 @@ function runProcess(command, args, { signal, timeoutMs, maxOutputChars, env }) {
         return
       }
       if (timedOut) {
-        rejectPromise(new Error(`Blender timed out after ${timeoutMs} ms`))
+        rejectPromise(new Error(`${label} timed out after ${timeoutMs} ms`))
         return
       }
       resolvePromise({ code: code ?? 1, signal: closeSignal, stdout, stderr })
@@ -624,13 +621,13 @@ function createTools(config) {
     isConcurrencySafe: () => true,
     async execute(_args, exec) {
       const analysisPromise = config.enableHelpers
-        ? probeAnalysisRuntime(config, exec.signal)
+        ? probeAnalysisRuntime(config, exec?.signal)
         : Promise.resolve({ available: false, executable: analysisPythonExecutable(config), version: '', dependencies: {}, error: 'helpers disabled by configuration' })
       try {
         const [result, analysis] = await Promise.all([
           runProcess(config.blenderExecutable, ['--version'], {
-            signal: exec.signal,
-            timeoutMs: Math.min(config.timeoutMs, 15000),
+            signal: exec?.signal,
+            timeoutMs: Math.min(config.timeoutMs, STATUS_PROBE_TIMEOUT_MS),
             maxOutputChars: config.maxOutputChars,
           }),
           analysisPromise,
@@ -650,7 +647,7 @@ function createTools(config) {
           workspaceRoot: sessionWorkspace(exec),
         }
       } catch (error) {
-        if (exec.signal.aborted) throw error
+        if (exec?.signal?.aborted) throw error
         const analysis = await analysisPromise
         return {
           available: false,
