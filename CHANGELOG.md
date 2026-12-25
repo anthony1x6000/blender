@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## Unreleased
+
+- Raise the `blender_status` and analysis runtime probe timeout cap from 15 s to 60 s (still bounded by `timeoutMs` / `helperTimeoutMs`) so cold starts no longer falsely report `available: false`.
+- Fold the Python version check into the single analysis runtime probe instead of spawning Python twice, report `Analysis Python timed out` for analysis probe timeouts, and guard missing `exec.signal` in `blender_status`.
+
 ## 0.2.5 - 2026-12-14
 
 - Make this fork the canonical install source: document installing from `github:anthony1x6000/blender#main` (the fork's default branch), point `package.json` repository/homepage/bugs at the fork, and warn that the npm `dsh-blender` tarball is published by the upstream project and lacks fork fixes.
